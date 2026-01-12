@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Login | AutoCorrect Walid</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container" style="max-width: 400px; margin-top: 100px;">
+        <div class="card" style="text-align: center;">
+            <h1>AutoCorrect </h1>
+            
+            <div style="margin-bottom: 20px; display: flex; gap: 10px; justify-content: center;">
+                <button id="btn-prof" onclick="setRole('PROF')" style="background: #6366f1; flex: 1; border: none; padding: 10px; border-radius: 5px; color: white; cursor: pointer;">👨‍🏫 Professeur</button>
+                <button id="btn-student" onclick="setRole('STUDENT')" style="background: #94a3b8; flex: 1; border: none; padding: 10px; border-radius: 5px; color: white; cursor: pointer;">👨‍🎓 Étudiant</button>
+            </div>
+
+            <div class="form-group">
+                <input type="text" id="username" placeholder="Username">
+                <input type="password" id="password" placeholder="Mot de passe">
+                <button onclick="handleLogin()" style="width: 100%; margin-top: 10px;">Login</button>
+            </div>
+            
+            <p id="error-msg" style="color: red; display: none; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <script>
+        let selectedRole = 'PROF'; // Default role mlli kayt7él la page
+
+        // Function bach n-beddlo l'role o l'alwan
+        function setRole(role) {
+            selectedRole = role;
+            document.getElementById('btn-prof').style.background = (role === 'PROF') ? '#6366f1' : '#94a3b8';
+            document.getElementById('btn-student').style.background = (role === 'STUDENT') ? '#6366f1' : '#94a3b8';
+        }
+
+        async function handleLogin() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if(!username || !password) return alert("Remplicer les champs");
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ username, password, role: selectedRole })
+                });
+
+                const data = await res.json();
+
+                if(data.success) {
+                    // Stocki m3loumat l'user a Walid bach t-sta3mloha f'l'pages l'khrin
+                    localStorage.setItem('userId', data.userId);
+                    localStorage.setItem('role', data.role);
+                    
+                    // Redirect 3la 7ssab l'role
+                    window.location.href = (data.role === 'PROF') ? 'prof.html' : 'student.html';
+                } else {
+                    document.getElementById('error-msg').innerText = data.message;
+                    document.getElementById('error-msg').style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Error :", error);
+                alert("Ressayer la connection avec lr server!");
+            }
+        }
+    </script>
+</body>
+</html>

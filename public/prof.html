@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Professeur | Walid</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Espace de Gestion - Professeur</h1>
+
+        <div class="card">
+            <h2>1. Créer un nouvel Examen</h2>
+            <div class="form-group">
+                <input type="text" id="title" placeholder="Titre de l'Examen (ex: Algorithmique)">
+                <input type="number" id="duration" placeholder="Durée en minutes">
+                <button onclick="addExam()" class="btn-primary" style="width: 100%;">Créer l'Examen</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>2. Mes Examens & Questions</h2>
+            <div id="exam-list">
+                <p>Chargement des examens...</p>
+            </div>
+        </div>
+
+        <div id="question-section" class="card" style="display:none; border: 2px solid var(--primary);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2 id="current-exam-title" style="margin:0;">Ajouter une Question</h2>
+                <button onclick="closeQuestionSection()" style="background:transparent; color:#666; font-size:1.5rem; padding:0;">&times;</button>
+            </div>
+            <hr style="margin: 15px 0;">
+
+            <div class="form-group">
+                <input type="text" id="q-text" placeholder="Texte de la question">
+                <input type="number" id="q-points" placeholder="Points (ex: 2.5)" step="0.5">
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                    <input type="text" id="opt-a" placeholder="Option A">
+                    <input type="text" id="opt-b" placeholder="Option B">
+                    <input type="text" id="opt-c" placeholder="Option C">
+                </div>
+
+                <select id="correct-opt" style="margin-top: 10px;">
+                    <option value="A">Option A est correcte</option>
+                    <option value="B">Option B est correcte</option>
+                    <option value="C">Option C est correcte</option>
+                </select>
+                
+                <div style="margin-top: 15px; display: flex; gap: 10px;">
+                    <button onclick="saveQuestion()" style="background:#10b981; flex:1;">Enregistrer la Question</button>
+                    <button onclick="closeQuestionSection()" class="btn-del" style="flex:1;">Fermer</button>
+                </div>
+            </div>
+            
+            <div id="questions-added" style="margin-top: 20px;"></div>
+        </div>
+
+        <div class="card">
+            <h2>3. Mes Étudiants</h2>
+            <ul id="student-list" style="list-style: none; padding: 0;"></ul>
+        </div>
+    </div>
+
+    <script>
+        const PROF_ID = localStorage.getItem('userId') || 1; // N-sta3mlo ID li f'login ila kan, sinon 1
+        let activeExamId = null;
+
+        // --- INIT FUNCTION (FIXED) ---
+        async function init() {
+            try {
+                // A. Load Exams
+                const res = await fetch(`/api/exams/${PROF_ID}`);
+                const exams = await res.json();
+                
+                const listDiv = document.getElementById('exam-list');
+                if(exams.length === 0) {
+                    listDiv.innerHTML = "<p style='color:#666; font-style:italic;'>Aucun examen créé pour le moment.</p>";
+                } else {
+                    // Walid: Hna rjj3t lik l'affichage li knti mss7ti
+                    listDiv.innerHTML = exams.map(e => `
+                        <div class="exam-item" style="background:#f9fafb; padding:15px; border-radius:8px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; border:1px solid #eee;">
+                            <div>
+                                <h3 style="margin:0; font-size:1.1rem;">${e.title}</h3>
+                                <span style="font-size:0.9rem; color:#666;">⏱️ ${e.duration} min</span>
+                            </div>
+                            <div>
+                                <button onclick="openQuestionModal(${e.id}, '${e.title}')" style="margin-right:5px; background:#4f46e5; color:white;">Gérer</button>
+                                <button onclick="deleteExam(${e.id})" style="background:#ef4444; color:white;">Supprimer</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                // B. Load Students (FIXED: undefined removed)
+                const resStuds = await fetch(`/api/students-by-prof/${PROF_ID}`);
+                if(resStuds.ok) {
+                    const studs = await resStuds.json();
+                    if (Array.isArray(studs)) {
+                        document.getElementById('student-list').innerHTML = studs.map(s => `
+                            <li style="display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #eee;">
+                                <span>👤 <strong>${s.username}</strong></span>
+                                <span class="badge" style="background: #ecfdf5; color: #047857; padding: 2px 8px; border-radius: 12px; font-size: 0.8rem;">Inscrit</span>
+                            </li>
+                        `).join('');
+                    }
+                }
+            } catch (err) {
+                console.error("Erreur init a Walid:", err);
+            }
+        }
+
+        // --- EXAM FUNCTIONS ---
+        async function addExam() {
+            const title = document.getElementById('title').value;
+            const duration = document.getElementById('duration').value;
+            if(!title || !duration) return alert("Walid, 3mmer ga3 les champs!");
+
+            await fetch('/api/exams', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ title, duration, profId: PROF_ID })
+            });
+            
+            document.getElementById('title').value = ''; // Clear inputs
+            document.getElementById('duration').value = '';
+            init(); // Refresh list
+        }
+
+        async function deleteExam(id) {
+            if(confirm("Voulez-vous vraiment supprimer cet examen a Walid?")) {
+                await fetch(`/api/exams/${id}`, { method: 'DELETE' });
+                init();
+            }
+        }
+
+        // --- QUESTION FUNCTIONS ---
+        function openQuestionModal(id, title) {
+            activeExamId = id;
+            document.getElementById('question-section').style.display = 'block';
+            document.getElementById('current-exam-title').innerText = `Questions pour: ${title}`;
+            // Scroll l'te7t bach t-chouf l'modal
+            document.getElementById('question-section').scrollIntoView({ behavior: 'smooth' });
+            loadQuestions(id);
+        }
+
+        function closeQuestionSection() { 
+            document.getElementById('question-section').style.display = 'none'; 
+        }
+
+        async function saveQuestion() {
+            const pointsVal = document.getElementById('q-points').value;
+            const data = {
+                examId: activeExamId,
+                text: document.getElementById('q-text').value,
+                a: document.getElementById('opt-a').value,
+                b: document.getElementById('opt-b').value,
+                c: document.getElementById('opt-c').value,
+                correct: document.getElementById('correct-opt').value,
+                points: pointsVal || 1
+            };
+
+            if(!data.text || !data.a || !data.b) return alert("Walid, la question khassha text o les options!");
+
+            await fetch('/api/questions', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+
+            // Clear inputs
+            document.getElementById('q-text').value = '';
+            document.getElementById('opt-a').value = '';
+            document.getElementById('opt-b').value = '';
+            document.getElementById('opt-c').value = '';
+            
+            loadQuestions(activeExamId);
+        }
+
+        async function loadQuestions(examId) {
+            const res = await fetch(`/api/questions/${examId}`);
+            const questions = await res.json();
+            
+            document.getElementById('questions-added').innerHTML = "<h3>Questions ajoutées:</h3>" + 
+                questions.map(q => `
+                    <div style="background:#fff; border-left: 4px solid #4f46e5; padding: 10px; margin-bottom: 8px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <strong>${q.question_text}</strong> <br>
+                            <small>Réponse: ${q.correct_option} | Points: ${q.points}</small>
+                        </div>
+                        <button onclick="deleteQuestion(${q.id})" style="background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;">X</button>
+                    </div>
+                `).join('');
+        }
+
+        async function deleteQuestion(qId) {
+            if(confirm("Supprimer cette question?")) {
+                await fetch(`/api/questions/${qId}`, { method: 'DELETE' });
+                loadQuestions(activeExamId);
+            }
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>

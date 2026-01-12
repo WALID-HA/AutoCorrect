@@ -1,0 +1,124 @@
+/* Variables dial l'alwan */
+:root {
+    --primary: #4f46e5;      /* Blue Pro */
+    --primary-hover: #4338ca;
+    --success: #10b981;      /* Green Natija */
+    --danger: #ef4444;       /* Red Supprimer */
+    --bg: #f9fafb;           /* Background gray sghir */
+    --text: #1f2937;         /* Dark text */
+    --card-bg: #ffffff;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+/* Container m centri*/
+.container {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 0 20px;
+}
+
+/* Card basic o mqada */
+.card {
+    background: var(--card-bg);
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    margin-bottom: 25px;
+}
+
+h1, h2 {
+    margin-bottom: 20px;
+    color: #111827;
+}
+
+/* Inputs o Selects clean */
+.form-group input, .form-group select {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.form-group input:focus {
+    border-color: var(--primary);
+}
+
+/* Buttons style m-we7ed */
+button {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.95rem;
+}
+
+.btn-primary { background: var(--primary); color: white; }
+.btn-primary:hover { background: var(--primary-hover); }
+
+.btn-del { background: #fee2e2; color: var(--danger); }
+.btn-del:hover { background: var(--danger); color: white; }
+
+/* Quiz Styling (Student Page) */
+.question-block {
+    padding: 20px 0;
+}
+
+.radio-option {
+    display: block;
+    padding: 12px 15px;
+    margin: 10px 0;
+    background: #f3f4f6;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.radio-option:hover {
+    background: #e5e7eb;
+}
+
+.radio-option input {
+    margin-right: 10px;
+}
+
+/* Progress Bar basic */
+#progress-bar-container {
+    background: #e5e7eb;
+    height: 8px;
+    border-radius: 4px;
+    margin-bottom: 30px;
+}
+
+#progress-bar {
+    background: var(--primary);
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+
+/* Exam Item list (Dashboard) */
+.exam-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px;
+    border-bottom: 1px solid #f3f4f6;
+}

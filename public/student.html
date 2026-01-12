@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Espace Étudiant | Walid</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h1>Espace Étudiant - Walid</h1>
+            <div id="chrono-wrapper" class="badge" style="background:#fee2e2; color:#ef4444; font-size:1.2rem; display:none; padding: 10px 20px;">
+                ⏱️ <span id="timer">00:00</span>
+            </div>
+        </header>
+
+        <div id="exam-selection" class="card">
+            <h2>Examens Disponibles</h2>
+            <div id="student-exam-list">Chargement...</div>
+        </div>
+
+        <div id="exam-quiz" class="card" style="display: none;">
+            <h2 id="active-exam-title" style="color: var(--primary); margin-bottom:10px;">Examen</h2>
+            
+            <div style="background: #e5e7eb; height: 8px; border-radius: 4px; margin-bottom: 25px;">
+                <div id="progress-bar" style="background: #4f46e5; height: 100%; width: 0%; border-radius: 4px; transition: 0.3s;"></div>
+            </div>
+
+            <div id="question-container"></div>
+
+            <div style="display: flex; justify-content: space-between; margin-top: 30px;">
+                <button id="prev-btn" onclick="prevQuestion()" style="background: #9ca3af;">Précédent</button>
+                <button id="next-btn" onclick="nextQuestion()" class="btn-primary">Suivant</button>
+                <button id="finish-btn" onclick="submitExam()" style="background: #10b981; display: none; color: white;">Terminer</button>
+            </div>
+        </div>
+
+        <div id="result-card" class="card" style="display: none; text-align: center;">
+            <h2 style="color: #4f46e5;">Examen Terminé !</h2>
+            <p>Votre Note Finale est :</p>
+            <div id="final-score" style="font-size: 3.5rem; font-weight: bold; margin: 20px 0; color: #111827;">--/20</div>
+            <button onclick="location.reload()" class="btn-primary">Retour à l'accueil</button>
+        </div>
+    </div>
+
+    <script>
+        const STUDENT_ID = localStorage.getItem('userId') || 2; 
+        let currentExamId = null;
+        let questions = [];
+        let currentIndex = 0;
+        let userAnswers = {};
+        let timerInterval = null;
+
+        // 1. Charger les examens (Logic Server Jdid: /api/all-exams)
+        async function loadExams() {
+            try {
+                const res = await fetch('/api/all-exams');
+                const exams = await res.json();
+                
+                const container = document.getElementById('student-exam-list');
+                if(exams.length === 0) {
+                    container.innerHTML = "<p>Aucun examen disponible.</p>";
+                    return;
+                }
+
+                container.innerHTML = exams.map(ex => `
+                    <div class="exam-item" style="background:#fff; border:1px solid #e5e7eb; padding:20px; border-radius:8px; margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <h3 style="margin:0 0 5px 0;">${ex.title}</h3>
+                            <p style="margin:0; color:#666; font-size:0.9rem;">
+                                👨‍🏫 Prof: ${ex.prof_name} | 📚 Matière: ${ex.matiere || 'Général'}
+                            </p>
+                        </div>
+                        <button onclick="startQuiz(${ex.id}, '${ex.title}', ${ex.duration})" class="btn-primary">Commencer (${ex.duration} min)</button>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error("Erreur load exams:", err);
+            }
+        }
+
+        // 2. Démarrer le Quiz
+        async function startQuiz(id, title, duration) {
+            currentExamId = id;
+            const res = await fetch(`/api/questions/${id}`);
+            questions = await res.json();
+            
+            if(questions.length === 0) return alert("Cet examen n'a pas encore de questions a Walid!");
+
+            currentIndex = 0;
+            userAnswers = {};
+
+            // UI Switch
+            document.getElementById('exam-selection').style.display = 'none';
+            document.getElementById('exam-quiz').style.display = 'block';
+            document.getElementById('chrono-wrapper').style.display = 'block';
+            document.getElementById('active-exam-title').innerText = title;
+
+            showQuestion(0);
+            startTimer(duration);
+        }
+
+        // 3. Afficher Question par Question
+        function showQuestion(index) {
+            const q = questions[index];
+            const sel = userAnswers[q.id];
+
+            document.getElementById('question-container').innerHTML = `
+                <div class="question-block">
+                    <h3 style="color:#374151; margin-bottom:20px;">Question ${index + 1} / ${questions.length}</h3>
+                    <p style="font-size:1.1rem; margin-bottom:20px; font-weight:500;">${q.question_text}</p>
+                    
+                    <label class="radio-option" style="display:block; padding:12px; border:1px solid #e5e7eb; border-radius:6px; margin-bottom:8px; cursor:pointer;">
+                        <input type="radio" name="q" value="A" ${sel === 'A' ? 'checked' : ''} onchange="saveAns(${q.id}, 'A')"> A) ${q.option_a}
+                    </label>
+                    <label class="radio-option" style="display:block; padding:12px; border:1px solid #e5e7eb; border-radius:6px; margin-bottom:8px; cursor:pointer;">
+                        <input type="radio" name="q" value="B" ${sel === 'B' ? 'checked' : ''} onchange="saveAns(${q.id}, 'B')"> B) ${q.option_b}
+                    </label>
+                    <label class="radio-option" style="display:block; padding:12px; border:1px solid #e5e7eb; border-radius:6px; margin-bottom:8px; cursor:pointer;">
+                        <input type="radio" name="q" value="C" ${sel === 'C' ? 'checked' : ''} onchange="saveAns(${q.id}, 'C')"> C) ${q.option_c}
+                    </label>
+                </div>
+            `;
+
+            // Buttons Logic
+            document.getElementById('prev-btn').style.visibility = (index === 0) ? 'hidden' : 'visible';
+            if (index === questions.length - 1) {
+                document.getElementById('next-btn').style.display = 'none';
+                document.getElementById('finish-btn').style.display = 'block';
+            } else {
+                document.getElementById('next-btn').style.display = 'block';
+                document.getElementById('finish-btn').style.display = 'none';
+            }
+
+            // Progress Bar Logic
+            const percent = ((index + 1) / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+        }
+
+        function saveAns(qId, val) { userAnswers[qId] = val; }
+        function nextQuestion() { if(currentIndex < questions.length - 1) { currentIndex++; showQuestion(currentIndex); } }
+        function prevQuestion() { if(currentIndex > 0) { currentIndex--; showQuestion(currentIndex); } }
+
+        // 4. Submit & Auto-Correction
+        async function submitExam() {
+            clearInterval(timerInterval);
+            try {
+                const res = await fetch('/api/submit-exam', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ studentId: STUDENT_ID, examId: currentExamId, answers: userAnswers })
+                });
+                
+                const data = await res.json();
+                
+                document.getElementById('exam-quiz').style.display = 'none';
+                document.getElementById('chrono-wrapper').style.display = 'none';
+                document.getElementById('result-card').style.display = 'block';
+                
+                // Affichage Note a Walid
+                const scoreNum = parseFloat(data.score);
+                const color = scoreNum >= 10 ? '#10b981' : '#ef4444'; // Vert si Validé, Rouge si Rattrapage
+                document.getElementById('final-score').innerHTML = `<span style="color:${color}">${data.score}</span> / 20`;
+
+            } catch (err) {
+                alert("Erreur submission a Walid!");
+            }
+        }
+
+        function startTimer(minutes) {
+            let time = minutes * 60;
+            const display = document.getElementById('timer');
+            timerInterval = setInterval(() => {
+                let m = Math.floor(time / 60);
+                let s = time % 60;
+                display.innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+                if (--time < 0) {
+                    clearInterval(timerInterval);
+                    alert("Temps écoulé !");
+                    submitExam();
+                }
+            }, 1000);
+        }
+
+        loadExams();
+    </script>
+</body>
+</html>
